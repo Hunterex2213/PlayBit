@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PlayBit - For You</title>
+<style>
+body { font-family: Arial, sans-serif; margin:0; padding:0; background: linear-gradient(to bottom, #f0f2f5, #c8e0f7); }
+header { background:#4e9af1; color:white; padding:20px; text-align:center; font-size:32px; font-weight:bold; }
+nav { display:flex; justify-content:flex-end; padding:10px; background:#eee; }
+nav button { margin-left:10px; padding:6px 12px; border:none; border-radius:5px; cursor:pointer; }
+.container { width:90%; max-width:900px; margin:20px auto; }
+input, textarea, select { padding:10px; width:100%; margin:5px 0; border-radius:6px; border:1px solid #ccc; font-size:16px; }
+button { cursor:pointer; font-weight:bold; border:none; border-radius:6px; padding:8px 12px; }
+button.follow-btn { background:#4e9af1; color:white; }
+button.follow-btn.following { background:#888; }
+button.create-btn { display:block; width:150px; margin:10px auto; background:#28a745; color:white; font-size:18px; }
+.card { background:white; padding:15px; margin-bottom:15px; border-radius:15px; box-shadow:0 4px 12px rgba(0,0,0,0.15); display:flex; align-items:center; cursor:pointer; transition: transform 0.2s, box-shadow 0.2s; }
+.card:hover { transform: translateY(-5px); box-shadow:0 8px 20px rgba(0,0,0,0.25); }
+.card img { width:60px; height:60px; border-radius:50%; margin-right:15px; object-fit:cover; }
+.card-info { flex:1; }
+.card-info h3 { margin:0 0 5px 0; }
+.card-info p { margin:0; color:#555; }
+#signupForm, #loginForm, #createForm, #profilePage, #gameEditor, #playGame { display:none; background:white; padding:20px; border-radius:10px; margin-bottom:20px; }
+#profileAvatar { width:100px; height:100px; border-radius:50%; display:block; margin-bottom:10px; }
+.post-card { background:#e0f7ff; padding:10px; margin-bottom:10px; border-radius:10px; }
+.search-bar { padding:10px; width:100%; margin-bottom:20px; border-radius:10px; border:1px solid #ccc; font-size:16px; }
+.achievement { background:#ffd700; padding:5px 10px; border-radius:10px; display:inline-block; margin-right:5px; margin-bottom:5px; }
+canvas { border:1px solid #ccc; background:#fff; display:block; margin:10px 0; }
+.shape-btn { margin:5px; padding:5px 10px; border-radius:5px; background:#4e9af1; color:white; }
+</style>
+</head>
+<body>
+
+<header>PlayBit - For You</header>
+<nav>
+  <button id="signupBtn">Sign Up</button>
+  <button id="loginBtn">Login</button>
+  <button id="logoutBtn" style="display:none;">Logout</button>
+</nav>
+
+<div class="container">
+  <!-- Signup -->
+  <div id="signupForm">
+    <h2>Create Account</h2>
+    <input type="text" id="signupUsername" placeholder="Username">
+    <input type="email" id="signupEmail" placeholder="Email">
+    <input type="password" id="signupPassword" placeholder="Password">
+    <label>Select Avatar:</label>
+    <select id="signupAvatar">
+      <option value="https://i.pravatar.cc/60?img=1">Avatar 1</option>
+      <option value="https://i.pravatar.cc/60?img=2">Avatar 2</option>
+      <option value="https://i.pravatar.cc/60?img=3">Avatar 3</option>
+      <option value="https://i.pravatar.cc/60?img=4">Avatar 4</option>
+    </select>
+    <button onclick="signup()">Sign Up</button>
+  </div>
+
+  <!-- Login -->
+  <div id="loginForm">
+    <h2>Login</h2>
+    <input type="text" id="loginUsername" placeholder="Username">
+    <input type="password" id="loginPassword" placeholder="Password">
+    <button onclick="login()">Login</button>
+  </div>
+
+  <!-- Game Editor -->
+  <div id="gameEditor">
+    <h2>Create Game</h2>
+    <input type="text" id="gameTitle" placeholder="Game Title">
+    <label>Background Color:</label>
+    <input type="color" id="gameBg" value="#ffffff">
+    <div>
+      <button class="shape-btn" onclick="addShape('rect')">Add Square</button>
+      <button class="shape-btn" onclick="addShape('circle')">Add Circle</button>
+      <button class="shape-btn" onclick="addShape('text')">Add Text</button>
+    </div>
+    <canvas id="gameCanvas" width="600" height="400"></canvas>
+    <button onclick="publishGame()">Publish Game</button>
+    <button onclick="cancelGame()">Cancel</button>
+  </div>
+
+  <!-- Play Game -->
+  <div id="playGame">
+    <button onclick="backToFeed()">← Back to Feed</button>
+    <h2 id="playGameTitle"></h2>
+    <canvas id="playCanvas" width="600" height="400"></canvas>
+  </div>
+
+  <!-- Profile Page -->
+  <div id="profilePage">
+    <button onclick="backToFeed()">← Back to Feed</button>
+    <h2 id="profileName"></h2>
+    <img id="profileAvatar" src="">
+    <p id="profileBio"></p>
+    <p>Followers: <span id="profileFollowers">0</span></p>
+    <button id="profileFollowBtn" class="follow-btn" onclick="toggleProfileFollow()">Follow</button>
+    <h3>Achievements</h3>
+    <div id="profileAchievements"></div>
+    <h3>Games</h3>
+    <div id="profilePosts"></div>
+  </div>
+
+  <!-- Search & Create -->
+  <input type="text" class="search-bar" placeholder="Search creators..." id="searchInput">
+  <button class="create-btn" onclick="showGameEditor()">Create Game</button>
+
+  <!-- Feed -->
+  <div id="creatorsFeed"></div>
+</div>
+
+<script>
+// Users and posts
+let users = [];
+let currentUser = null;
+let posts = [];
+
+// Sample creators
+users.push({username:"Alice", email:"alice@test.com", password:"123", avatar:"https://i.pravatar.cc/60?img=1", bio:"Hi, I'm Alice", followers:0, follows:[], achievements:[]});
+users.push({username:"Bob", email:"bob@test.com", password:"123", avatar:"https://i.pravatar.cc/60?img=2", bio:"I love making games", followers:0, follows:[], achievements:[]});
+users.push({username:"Charlie", email:"charlie@test.com", password:"123", avatar:"https://i.pravatar.cc/60?img=3", bio:"Game dev", followers:0, follows:[], achievements:[]});
+
+// Forms visibility
+document.getElementById("signupBtn").onclick = ()=>{ showForm("signupForm"); };
+document.getElementById("loginBtn").onclick = ()=>{ showForm("loginForm"); };
+document.getElementById("logoutBtn").onclick = ()=>{
+  currentUser=null;
+  document.getElementById("logoutBtn").style.display="none";
+  renderFeed();
+};
+
+function showForm(id){
+  ["signupForm","loginForm","createForm","profilePage","gameEditor","playGame"].forEach(f=>document.getElementById(f).style.display="none");
+  if(id) document.getElementById(id).style.display="block";
+}
+
+// Sign up
+function signup(){
+  let u=document.getElementById("signupUsername").value;
+  let e=document.getElementById("signupEmail").value;
+  let p=document.getElementById("signupPassword").value;
+  let a=document.getElementById("signupAvatar").value;
+  if(!u||!e||!p){ alert("Fill all fields"); return; }
+  if(users.find(user=>user.username===u)){ alert("Username taken"); return; }
+  users.push({username:u,email:e,password:p,avatar:a,bio:"",followers:0,follows:[],achievements:[]});
+  alert("Account created!");
+  showForm("loginForm");
+}
+
+// Login
+function login(){
+  let u=document.getElementById("loginUsername").value;
+  let p=document.getElementById("loginPassword").value;
+  let user=users.find(user=>user.username===u && user.password===p);
+  if(!user){ alert("Wrong username or password"); return; }
+  currentUser=user;
+  alert("Logged in as "+user.username);
+  document.getElementById("logoutBtn").style.display="inline";
+  renderFeed();
+}
+
+// Game editor
+let shapes = [];
+let canvas, ctx;
+function showGameEditor(){
+  if(!currentUser){ alert("Login first"); return; }
+  showForm("gameEditor");
+  shapes = [];
+  canvas = document.getElementById("gameCanvas");
+  ctx = canvas.getContext("2d");
+  ctx.fillStyle=document.getElementById("gameBg").value;
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+}
+
+// Add shapes
+function addShape(type){
+  let shape = {type:type, x:50+Math.random()*400, y:50+Math.random()*200, size:50, text:"Hello"};
+  shapes.push(shape);
+  drawShapes();
+}
+
+// Draw shapes
+function drawShapes(){
+  ctx.fillStyle=document.getElementById("gameBg").value;
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  shapes.forEach(s=>{
+    ctx.fillStyle="#"+Math.floor(Math.random()*16777215).toString(16);
+    if(s.type==="rect") ctx.fillRect(s.x,s.y,s.size,s.size);
+    if(s.type==="circle"){ ctx.beginPath(); ctx.arc(s.x,s.y,s.size/2,0,Math.PI*2); ctx.fill(); }
+    if(s.type==="text"){ ctx.fillStyle="#000"; ctx.font="20px Arial"; ctx.fillText(s.text,s.x,s.y); }
+  });
+}
+
+// Publish game
+function publishGame(){
+  let title=document.getElementById("gameTitle").value;
+  if(!title){ alert("Enter title"); return; }
+  posts.push({title:title, author:currentUser.username, shapes:JSON.parse(JSON.stringify(shapes)), bg:document.getElementById("gameBg").value});
+  if(!currentUser.achievements.includes("First Game!")) currentUser.achievements.push("First Game!");
+  shapes=[];
+  document.getElementById("gameTitle").value="";
+  showForm(null);
+  renderFeed();
+}
+
+// Play game
+function playGame(post){
+  showForm("playGame");
+  document.getElementById("playGameTitle").textContent=post.title+" - by "+post.author;
+  let c=document.getElementById("playCanvas");
+  let pctx=c.getContext("2d");
+  pctx.fillStyle=post.bg;
+  pctx.fillRect(0,0,c.width,c.height);
+  post.shapes.forEach(s=>{
+    pctx.fillStyle="#"+Math.floor(Math.random()*16777215).toString(16);
+    if(s.type==="rect") pctx.fillRect(s.x,s.y,s.size,s.size);
+    if(s.type==="circle"){ pctx.beginPath(); pctx.arc(s.x,s.y,s.size/2,0,Math.PI*2); pctx.fill(); }
+    if(s.type==="text"){ pctx.fillStyle="#000"; pctx.font="20px Arial"; pctx.fillText(s.text,s.x,s.y); }
+  });
+}
+
+// Render feed
+function renderFeed(){
+  showForm(null);
+  let feed=document.getElementById("creatorsFeed");
+  feed.innerHTML="";
+  posts.slice().reverse().forEach(p=>{
+    let author=users.find(u=>u.username===p.author);
+    let card=document.createElement("div");
+    card.className="card";
+    let img=document.createElement("img");
+    img.src=author.avatar;
+    let info=document.createElement("div");
+    info.className="card-info";
+    let h3=document.createElement("h3");
+    h3.textContent=p.title+" - by "+author.username;
+    info.appendChild(h3);
+    card.appendChild(img);
+    card.appendChild(info);
+    card.onclick=()=>{ playGame(p); };
+    feed.appendChild(card);
+  });
+}
+
+// Profiles
+let profileUser=null;
+function openProfile(username){
+  profileUser=users.find(u=>u.username===username);
+  document.getElementById("profileName").textContent = profileUser.username;
+  document.getElementById("profileAvatar").src = profileUser.avatar;
+  document.getElementById("profileBio").textContent = profileUser.bio;
+  document.getElementById("profileFollowers").textContent = profileUser.followers;
+  document.getElementById("profileFollowBtn").style.display=(currentUser && currentUser.username!==username)?"inline":"none";
+  document.getElementById("profileFollowBtn").textContent = currentUser && currentUser.follows?.includes(username)?"Following":"Follow";
+
+  // Show achievements
+  let achDiv=document.getElementById("profileAchievements");
+  achDiv.innerHTML="";
+  profileUser.achievements.forEach(a=>{
+    let span=document.createElement("span");
+    span.className="achievement";
+    span.textContent=a;
+    achDiv.appendChild(span);
+  });
+
+  // Show games
+  let profilePosts=document.getElementById("profilePosts");
+  profilePosts.innerHTML="";
+  posts.filter(p=>p.author===username).forEach(p=>{
+    let div=document.createElement("div");
+    div.className="post-card";
+    div.textContent=p.title;
+    div.onclick=()=>{ playGame(p); };
+    profilePosts.appendChild(div);
+  });
+  showForm("profilePage");
+}
+
+// Follow/unfollow
+function toggleProfileFollow(){
+  if(!currentUser){ alert("Login first"); return; }
+  currentUser.follows=currentUser.follows || [];
+  if(currentUser.follows.includes(profileUser.username)){
+    currentUser.follows=currentUser.follows.filter(u=>u!==profileUser.username);
+    profileUser.followers--;
+  } else{
+    currentUser.follows.push(profileUser.username);
+    profileUser.followers++;
+    if(currentUser.follows.length===5 && !currentUser.achievements.includes("Followed 5 creators!")) currentUser.achievements.push("Followed 5 creators!");
+  }
+  document.getElementById("profileFollowBtn").textContent = currentUser.follows.includes(profileUser.username)?"Following":"Follow";
+  document.getElementById("profileFollowers").textContent = profileUser.followers;
+  renderFeed();
+}
+
+// Cancel game creation
+function cancelGame(){ showForm(null); shapes=[]; }
+
+// Back to feed
+function backToFeed(){ renderFeed(); }
+
+// Search
+document.getElementById("searchInput").addEventListener("input", function(){
+  let val=this.value.toLowerCase();
+  document.querySelectorAll(".card").forEach(c=>{
+    if(c.querySelector(".card-info h3").textContent.toLowerCase().includes(val)) c.style.display="flex";
+    else c.style.display="none";
+  });
+});
+
+renderFeed();
+</script>
+</body>
+</html>
